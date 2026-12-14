@@ -1,0 +1,20 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.27"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+bytecode_hash = "none"
+ffi = false
+# The pool's creation code sits in ForgeVaultV2Deployer's runtime, under the 24,576-byte limit. Only the IR pipeline leaves room.
+additional_compiler_profiles = [{ name = "ir", via_ir = true }]
+compilation_restrictions = [{ paths = "src/forge/ForgeFactoryV2.sol", via_ir = true }, { paths = "src/forge/ForgeVaultV2.sol", via_ir = true }]
+fs_permissions = [{ access = "read", path = "./test/attest/fixtures" }]
+fuzz = { runs = 10000, max_test_rejects = 65536 }
+invariant = { runs = 256, depth = 15, fail_on_revert = false }
+
+[fmt]
+line_length = 120
+tab_width = 4
