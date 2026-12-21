@@ -4,7 +4,7 @@ The contracts in scope for Plyra's bug bounty on Immunefi: the vault (ForgeVault
 
 ## The code Hexens audited, and the fixes since
 
-Every file under `src/` and `test/`, and `foundry.toml`, `remappings.txt`, `.gitmodules` and `.gitignore`, is byte for byte the file at commit `76ca306d`, the commit Hexens' final report names, except the two files below that changed to fix reports made through this program. The libraries are pinned to the same commits. New since the audit: this README, `script/DeployLocal.s.sol` and its test, `test/script/DeployLocal.t.sol`, and the regressions for those fixes, `test/forge/v2/ForgeVaultV2Bounty.t.sol`. Check any file with `git hash-object <file>`:
+Every file under `src/` and `test/`, and `foundry.toml`, `remappings.txt`, `.gitmodules` and `.gitignore`, is byte for byte the file at commit `76ca306d`, the commit Hexens' final report names, except the two files below that changed since. `ForgeVaultV2.sol` changed to fix two reports made through this program. `TRUST.md` changed with those fixes and was then rewritten to state in full what the contracts do, with no contract change. The libraries are pinned to the same commits. New since the audit: this README, `script/DeployLocal.s.sol` and its test, `test/script/DeployLocal.t.sol`, the regressions for the fixes, `test/forge/v2/ForgeVaultV2Bounty.t.sol`, and four files of tests for behaviour `TRUST.md` describes, in `test/forge/v2/`: `ExitHuntSeniorShortfall.t.sol`, `SeniorShortfallAfterLift.t.sol`, `ReportRealizesDueLoss.t.sol` and `ExitWindowsAcrossReports.t.sol`. Check any file with `git hash-object <file>`:
 
 | Git blob | File |
 |---|---|
@@ -15,7 +15,7 @@ Every file under `src/` and `test/`, and `foundry.toml`, `remappings.txt`, `.git
 | `2df57ce2eda0da154a9d3e407898f62fa0015f92` | `src/forge/interfaces/IPortfolioSealLike.sol` |
 | `47dfc6ac170ddd5fc56c9292240ae79f061c14e6` | `src/attest/PortfolioSeal.sol` |
 | `7a24ddf7f7c8c6869ffe42ce981121bed1cc1193` | `src/attest/IPortfolioSeal.sol` |
-| `f6bbd98eb807171f1e73b5b20fcd3ca61c61ded0` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
+| `13fc636c86a50b34ea8b4f8b2378ad69bdfdc0de` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
 
 ## Build and test
 
@@ -26,7 +26,7 @@ forge build
 forge test
 ```
 
-239 tests: unit, fuzz, stateful invariants in four configurations, gas and size checks at the pool size limit, a cross-language Merkle vector (`test/attest/fixtures/seal-v2.json`, synthetic), one regression test per finding Hexens fixed (`test/forge/v2/ForgeVaultV2Hexens.t.sol`), one per bounty fix (`test/forge/v2/ForgeVaultV2Bounty.t.sol`) and the deploy script's own tests.
+245 tests: unit, fuzz, stateful invariants in four configurations, gas and size checks at the pool size limit, a cross-language Merkle vector (`test/attest/fixtures/seal-v2.json`, synthetic), one regression test per finding Hexens fixed (`test/forge/v2/ForgeVaultV2Hexens.t.sol`), one per bounty fix (`test/forge/v2/ForgeVaultV2Bounty.t.sol`), tests of behaviour `TRUST.md` describes and the deploy script's own tests.
 
 `ForgeVaultV2.sol` and `ForgeFactoryV2.sol` compile through the IR pipeline (`foundry.toml`), because the pool's creation code sits in `ForgeVaultV2Deployer`'s runtime, under the 24,576-byte limit.
 
@@ -65,6 +65,16 @@ Fixed after reports through this program, so not eligible again:
 
 - **A tranche's last share leaving during a gathered loss** left that loss's share as NAV with no shares, frozen if the loss was later vetoed or recovered. The last share now stays until the loss is written down, vetoed or recovered.
 - **`withdrawable()` in an Active pool with a tranche short of its allocation** let the tranches together release more than the idle cash. Each tranche now also locks the capital that falls on it when another is short.
+
+Described in `TRUST.md` at this commit, so expected behaviour and not eligible:
+
+- **Exit windows over several periods.** Each draw, return, report or end of a loss opens a new window that shares the idle cash again among a tranche's holders. A holder who withdraws in every window takes more of it than one who does not or cannot, a blocked holder included, and leaves more of a later loss with them.
+- **When a report lands.** A report that lands before a pending loss's timelock ends and the same report landing after give different coupons, held cash, write-downs and status. Anyone holding the report, or calling `realizeLoss`, can choose.
+- **Which period capital counts in.** A coupon counts the most capital out from the end of the last report's day to the moment this report is submitted, so draws, returns and write-offs between a report's day and its submission count as `TRUST.md` says.
+- **The loss floor** is checked when a report lands and when a pending loss ends, not when capital comes back.
+- **A tranche's last share** stays while the tranche carries part of a gathered loss, and holds what earlier leavers paid toward it.
+- **Rounding** of a holder's exit allowance to a whole share, and of a coupon to whole basis points per period.
+- **The roles' powers** as `TRUST.md` lists them: the publisher's figures, dates, cancellations and pool creation, the institution, the factory owner and the originator.
 
 ## Report a bug
 
