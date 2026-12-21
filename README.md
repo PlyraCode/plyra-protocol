@@ -15,7 +15,7 @@ Every file under `src/` and `test/`, and `foundry.toml`, `remappings.txt`, `.git
 | `2df57ce2eda0da154a9d3e407898f62fa0015f92` | `src/forge/interfaces/IPortfolioSealLike.sol` |
 | `47dfc6ac170ddd5fc56c9292240ae79f061c14e6` | `src/attest/PortfolioSeal.sol` |
 | `7a24ddf7f7c8c6869ffe42ce981121bed1cc1193` | `src/attest/IPortfolioSeal.sol` |
-| `594a2453720385c8eddbe3ef0c4541588d45551f` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
+| `b52d93e9f7beb1b099114643f8f2d88b2fbdb6df` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
 
 ## Build and test
 
@@ -75,6 +75,11 @@ Described in `TRUST.md` at this commit, so expected behaviour and not eligible:
 - **A tranche's last share** stays while the tranche carries part of a gathered loss, and holds what earlier leavers paid toward it.
 - **Rounding** of a holder's exit allowance to a whole share, and of a coupon to whole basis points per period.
 - **The roles' powers** as `TRUST.md` lists them: the publisher's figures, dates, cancellations and pool creation, the institution, the factory owner and the originator.
+- **Exits ahead of a report.** A junior holder can withdraw idle cash up to its ordinary limit before a report with a delinquency or a default lands, and the loss is then written down against the NAV that is left. A holder who leaves before a report gets none of that period's coupon. Equity leaving before a loss can put that loss under the default line.
+- **Few shares and single units.** The window fraction is counted in whole shares of the tranche. A single unit of equity can take a whole recovery once every holder with a claim on it has left. A holder who never leaves can keep a pool from closing.
+- **Vetoes.** A recovery reported after a veto is treated like any other recovery, not as that loss's capital coming back. A report cannot change a pending loss's id or deadline.
+- **Deposits and draws.** Deposits end at the first draw, so an emptied tranche stays empty. A draw or deposit over its limit is refused whole. The draw limit counts each tranche's whole NAV, before a loss gathered under the floor comes off.
+- **Very large pools.** A payment below one unit for every 10^18 of a tranche's shares is not collected or credited.
 
 ## Report a bug
 
