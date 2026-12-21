@@ -15,7 +15,7 @@ Every file under `src/` and `test/`, and `foundry.toml`, `remappings.txt`, `.git
 | `2df57ce2eda0da154a9d3e407898f62fa0015f92` | `src/forge/interfaces/IPortfolioSealLike.sol` |
 | `47dfc6ac170ddd5fc56c9292240ae79f061c14e6` | `src/attest/PortfolioSeal.sol` |
 | `7a24ddf7f7c8c6869ffe42ce981121bed1cc1193` | `src/attest/IPortfolioSeal.sol` |
-| `13fc636c86a50b34ea8b4f8b2378ad69bdfdc0de` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
+| `594a2453720385c8eddbe3ef0c4541588d45551f` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
 
 ## Build and test
 
