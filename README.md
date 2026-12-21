@@ -2,20 +2,20 @@
 
 The contracts in scope for Plyra's bug bounty on Immunefi: the vault (ForgeVaultV2, its factory and the loss waterfall) and PortfolioSeal. Solidity 0.8.27, Foundry, OpenZeppelin Contracts at `45f032d1`.
 
-## Same code Hexens audited
+## The code Hexens audited, and the fixes since
 
-Every file under `src/` and `test/`, and `foundry.toml`, `remappings.txt`, `.gitmodules` and `.gitignore`, is byte for byte the file at commit `76ca306d`, the commit Hexens' final report names, and the libraries are pinned to the same commits. Three files are new: this README, `script/DeployLocal.s.sol` and its test, `test/script/DeployLocal.t.sol`. Check any file with `git hash-object <file>`:
+Every file under `src/` and `test/`, and `foundry.toml`, `remappings.txt`, `.gitmodules` and `.gitignore`, is byte for byte the file at commit `76ca306d`, the commit Hexens' final report names, except the two files below that changed to fix reports made through this program. The libraries are pinned to the same commits. New since the audit: this README, `script/DeployLocal.s.sol` and its test, `test/script/DeployLocal.t.sol`, and the regressions for those fixes, `test/forge/v2/ForgeVaultV2Bounty.t.sol`. Check any file with `git hash-object <file>`:
 
 | Git blob | File |
 |---|---|
-| `13e4c8bf402f6e4e300012c2cfa94992bea9f8e7` | `src/forge/ForgeVaultV2.sol` |
+| `afc54c87e724a26a216d319f351f40fc8e4519ef` | `src/forge/ForgeVaultV2.sol` (audited: `13e4c8bf402f6e4e300012c2cfa94992bea9f8e7`) |
 | `fc254187cb43818fedf77b75924ecaaf2fe21b28` | `src/forge/ForgeFactoryV2.sol` |
 | `ec5392861b28b01b96bb91d135b02b8beb289662` | `src/libraries/WaterfallDistributor.sol` |
 | `bf89727baf16897d648492bbb163635823a8c5c9` | `src/libraries/MeridianMath.sol` |
 | `2df57ce2eda0da154a9d3e407898f62fa0015f92` | `src/forge/interfaces/IPortfolioSealLike.sol` |
 | `47dfc6ac170ddd5fc56c9292240ae79f061c14e6` | `src/attest/PortfolioSeal.sol` |
 | `7a24ddf7f7c8c6869ffe42ce981121bed1cc1193` | `src/attest/IPortfolioSeal.sol` |
-| `32260b7a20195128bd658a99ae50f39e5f2ec51b` | `src/forge/TRUST.md` |
+| `f6bbd98eb807171f1e73b5b20fcd3ca61c61ded0` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
 
 ## Build and test
 
@@ -26,7 +26,7 @@ forge build
 forge test
 ```
 
-237 tests: unit, fuzz, stateful invariants in four configurations, gas and size checks at the pool size limit, a cross-language Merkle vector (`test/attest/fixtures/seal-v2.json`, synthetic), one regression test per finding Hexens fixed (`test/forge/v2/ForgeVaultV2Hexens.t.sol`) and the deploy script's own tests.
+239 tests: unit, fuzz, stateful invariants in four configurations, gas and size checks at the pool size limit, a cross-language Merkle vector (`test/attest/fixtures/seal-v2.json`, synthetic), one regression test per finding Hexens fixed (`test/forge/v2/ForgeVaultV2Hexens.t.sol`), one per bounty fix (`test/forge/v2/ForgeVaultV2Bounty.t.sol`) and the deploy script's own tests.
 
 `ForgeVaultV2.sol` and `ForgeFactoryV2.sol` compile through the IR pipeline (`foundry.toml`), because the pool's creation code sits in `ForgeVaultV2Deployer`'s runtime, under the 24,576-byte limit.
 
@@ -60,6 +60,11 @@ From Hexens' audit, acknowledged and not eligible for a reward:
 
 - **PLYRA1-3:** idle cash is a tranche's first-loss cushion. Documented in `TRUST.md`.
 - **PLYRA1-10:** the call is kept to protect any future version that credits yield before a deposit. Commented in the code.
+
+Fixed after reports through this program, so not eligible again:
+
+- **A tranche's last share leaving during a gathered loss** left that loss's share as NAV with no shares, frozen if the loss was later vetoed or recovered. The last share now stays until the loss is written down, vetoed or recovered.
+- **`withdrawable()` in an Active pool with a tranche short of its allocation** let the tranches together release more than the idle cash. Each tranche now also locks the capital that falls on it when another is short.
 
 ## Report a bug
 

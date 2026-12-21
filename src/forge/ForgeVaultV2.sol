@@ -272,6 +272,7 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
     error CouponsOwed();
     error TapeNotBindable();
     error StaleVeto(uint256 pending);
+    error LastShareCarriesLoss();
 
     modifier onlyOriginator() {
         if (msg.sender != originator) revert NotOriginator();
@@ -344,7 +345,8 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
     ///         take the same fraction of their shares, so no one takes the others' share of the idle cash. Whoever
     ///         leaves takes their share of the tranche's arrears and unrestored write-downs with them, so they do not
     ///         pass to the holders who stay. The last share out also takes the tranche's yield that per-share rounding
-    ///         left unclaimed. A share worth nothing can still leave, for nothing. Frozen while a loss waits out its
+    ///         left unclaimed. A share worth nothing can still leave, for nothing, unless it is the tranche's last share and the
+    ///         tranche carries part of a gathered loss. Frozen while a loss waits out its
     ///         timelock.
     function withdraw(uint8 tranche, uint256 shares) external nonReentrant returns (uint256 amount) {
         _checkTranche(tranche);
@@ -354,6 +356,9 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
         if (shares > held) revert InsufficientShares(held);
 
         amount = previewWithdraw(tranche, shares);
+        // What a leaver pays toward a gathered loss stays with the holders who carry it, so the last share cannot leave
+        // it in a tranche with no shares, where a veto or recovery would hand it to no one.
+        if (shares == totalShares[tranche] && _exitNav(tranche) < trancheNav[tranche]) revert LastShareCarriesLoss();
         uint256 limit = withdrawable(tranche);
         if (amount > limit) revert OverWithdrawable(limit);
         (uint256 fraction, uint256 done) = _exitWindow(tranche, msg.sender);
@@ -609,7 +614,12 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
             }
             return idleCash > ahead ? Math.min(idleCash - ahead, nav) : 0;
         }
-        uint256 locked = Math.mulDiv(deployed, allocationBps[tranche], BPS, Math.Rounding.Ceil);
+        // Capital out sits on each tranche by allocation, junior first, and what a short tranche cannot cover falls on the
+        // tranches over it, then under it, the same way coupons count it. Locking only the allocation would let the
+        // tranches together release more than the idle cash, and one holder's exit take another's window.
+        uint256 locked = Math.max(
+            _lentBy(tranche), Math.mulDiv(deployed, allocationBps[tranche], BPS, Math.Rounding.Ceil)
+        );
         if (tranche != SENIOR) {
             uint256 atRisk = Math.min(lastDelinquent + gatheredLoss, deployed);
             for (uint256 i = EQUITY; i > tranche; --i) {
@@ -626,8 +636,10 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
         (uint256 fraction, uint256 done) = _exitWindow(tranche, user);
         uint256 allowed = _allowed(held, done, fraction);
         uint256 nav = _exitNav(tranche);
-        if (nav == 0) return allowed;
-        return Math.min(allowed, Math.mulDiv(withdrawable(tranche), totalShares[tranche], nav));
+        uint256 max = nav == 0 ? allowed : Math.min(allowed, Math.mulDiv(withdrawable(tranche), totalShares[tranche], nav));
+        // The last share stays while the tranche carries part of a gathered loss.
+        if (max != 0 && max == totalShares[tranche] && nav < trancheNav[tranche]) return max - 1;
+        return max;
     }
 
     /// @return How much more the originator can deploy: every tranche must cover its allocation of it. With a
@@ -949,6 +961,26 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
             if (running + int256(m.rise) > peak) peak = running + int256(m.rise);
         }
         return peak > 0 ? uint256(peak) : 0;
+    }
+
+    /// @return The capital out that sits on `tranche`: its allocation, junior first, up to its NAV, and then what the
+    ///         tranches short of theirs leave, taken by the tranches over them first.
+    function _lentBy(uint8 tranche) private view returns (uint256) {
+        uint256[3] memory base;
+        uint256 lent = deployed;
+        uint256 bpsLeft = BPS;
+        for (uint256 i = NUM_TRANCHES; i > 0; --i) {
+            uint256 t = i - 1;
+            base[t] = Math.min(trancheNav[t], Math.mulDiv(lent, allocationBps[t], bpsLeft, Math.Rounding.Ceil));
+            lent -= base[t];
+            bpsLeft -= allocationBps[t];
+        }
+        for (uint256 t = 0; t < NUM_TRANCHES; ++t) {
+            uint256 more = Math.min(lent, trancheNav[t] - base[t]);
+            lent -= more;
+            base[t] += more;
+        }
+        return base[tranche];
     }
 
     /// @return The tranche's NAV less its junior-first share of the loss gathered and not yet written down.
