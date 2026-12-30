@@ -475,12 +475,16 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
         deployed -= r.principal;
         idleCash += r.principal;
         gatheredLoss += r.defaulted;
-        uint256 cancelled = _cancelReportedLoss(r.period, r.recovered);
+        bool wasPending = pendingLoss.amount != 0;
+        uint256 cancelled = _cancelReportedLoss(r.recovered);
         _queueIfDue(r.period);
 
         uint256 restored = _restore(r.recovered - cancelled);
         uint256 paidIn = r.principal + cancelled + restored
             + _distribute(r.period, r.interest + r.recovered - cancelled - restored, r.periodDays);
+        // A pending loss this report's cash ended releases equity's held cash only now, so it pays this report's
+        // coupons first.
+        if (wasPending && pendingLoss.amount == 0) _afterPendingLoss(r.period);
         peakDeployed = _peakSince(dayNumber);
         delete _lossSinceReport;
         _liftDefault();
@@ -795,7 +799,7 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
         uint256 restored = _restore(res.amounts[2]);
         uint256 residual = res.amounts[2] - restored;
         if (totalShares[EQUITY] == 0) {
-            paidIn = _cancelReportedLoss(period, residual);
+            paidIn = _cancelReportedLoss(residual);
             // The fee is a share of what the pool collects, not of income that stays with the submitter.
             fee = Math.min(
                 fee, Math.mulDiv(restored + credited[0] + credited[1] + paidIn, protocolFeeBps, BPS - protocolFeeBps)
@@ -908,7 +912,8 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
 
     /// @dev A recovery first cancels loss reported and not yet written down: that capital is back as cash, and no
     ///      loss remains to write down. What gathered behind a pending loss goes first, then the pending loss.
-    function _cancelReportedLoss(uint32 period, uint256 recovery) private returns (uint256 cancelled) {
+    ///      submitReport releases equity's held cash for a loss this ends, after the report's coupons.
+    function _cancelReportedLoss(uint256 recovery) private returns (uint256 cancelled) {
         cancelled = Math.min(recovery, gatheredLoss);
         if (cancelled == 0) return 0;
         uint256 behind = gatheredLoss - pendingLoss.amount;
@@ -920,7 +925,6 @@ contract ForgeVaultV2 is ReentrancyGuard, EIP712 {
         if (pendingLoss.amount == 0) {
             delete pendingLoss;
             _setStatus(_statusBeforeImpaired);
-            _afterPendingLoss(period);
         }
     }
 

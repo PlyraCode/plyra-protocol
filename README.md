@@ -8,14 +8,14 @@ Every file under `src/` and `test/`, and `foundry.toml`, `remappings.txt`, `.git
 
 | Git blob | File |
 |---|---|
-| `afc54c87e724a26a216d319f351f40fc8e4519ef` | `src/forge/ForgeVaultV2.sol` (audited: `13e4c8bf402f6e4e300012c2cfa94992bea9f8e7`) |
+| `43cb42af779bbc5a8e5fc271f2827fda32176e99` | `src/forge/ForgeVaultV2.sol` (audited: `13e4c8bf402f6e4e300012c2cfa94992bea9f8e7`) |
 | `fc254187cb43818fedf77b75924ecaaf2fe21b28` | `src/forge/ForgeFactoryV2.sol` |
 | `ec5392861b28b01b96bb91d135b02b8beb289662` | `src/libraries/WaterfallDistributor.sol` |
 | `bf89727baf16897d648492bbb163635823a8c5c9` | `src/libraries/MeridianMath.sol` |
 | `2df57ce2eda0da154a9d3e407898f62fa0015f92` | `src/forge/interfaces/IPortfolioSealLike.sol` |
 | `47dfc6ac170ddd5fc56c9292240ae79f061c14e6` | `src/attest/PortfolioSeal.sol` |
 | `7a24ddf7f7c8c6869ffe42ce981121bed1cc1193` | `src/attest/IPortfolioSeal.sol` |
-| `aff35020b5d1e55afe92f9a99256df03953da61d` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
+| `5fd05f69926cb70649e3024dd49341af55fbffa8` | `src/forge/TRUST.md` (audited: `32260b7a20195128bd658a99ae50f39e5f2ec51b`) |
 
 ## Build and test
 
@@ -26,7 +26,7 @@ forge build
 forge test
 ```
 
-245 tests: unit, fuzz, stateful invariants in four configurations, gas and size checks at the pool size limit, a cross-language Merkle vector (`test/attest/fixtures/seal-v2.json`, synthetic), one regression test per finding Hexens fixed (`test/forge/v2/ForgeVaultV2Hexens.t.sol`), one per bounty fix (`test/forge/v2/ForgeVaultV2Bounty.t.sol`), tests of behaviour `TRUST.md` describes and the deploy script's own tests.
+251 tests: unit, fuzz, stateful invariants in four configurations, gas and size checks at the pool size limit, a cross-language Merkle vector (`test/attest/fixtures/seal-v2.json`, synthetic), one regression test per finding Hexens fixed (`test/forge/v2/ForgeVaultV2Hexens.t.sol`), one per bounty fix (`test/forge/v2/ForgeVaultV2Bounty.t.sol`), the held-cash order (`test/forge/v2/HeldCashAfterCoupons.t.sol` and its random-history test), tests of behaviour `TRUST.md` describes and the deploy script's own tests.
 
 `ForgeVaultV2.sol` and `ForgeFactoryV2.sol` compile through the IR pipeline (`foundry.toml`), because the pool's creation code sits in `ForgeVaultV2Deployer`'s runtime, under the 24,576-byte limit.
 

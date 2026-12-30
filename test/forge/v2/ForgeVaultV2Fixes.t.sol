@@ -507,7 +507,10 @@ contract ForgeVaultV2Fixes is ForgeV2Base {
         assertEq(uint8(vault.status()), uint8(ForgeVaultV2.Status.Active));
         assertEq(_pending(), 0);
         assertEq(vault.residualHeld(), 0);
-        assertApproxEqAbs(vault.claimableYield(2, carol), held, 1);
+        // The held cash pays this report's coupons before equity (Immunefi 108793).
+        uint256 coupons = _coupon(75_000e6, 600) + _coupon(17_500e6, 1100);
+        assertEq(vault.couponArrears(0) + vault.couponArrears(1), 0);
+        assertApproxEqAbs(vault.claimableYield(2, carol), held - coupons, 1);
     }
 
     function test_aDefaultAndARecoveryInOneReportBringInTheCash() public {
